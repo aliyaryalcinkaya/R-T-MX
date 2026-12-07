@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RitimX — Kişiselleştirilebilir Müzik Platformu</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-main: #090b10;
+      --bg-card: rgba(255, 255, 255, 0.05);
+      --accent: #8b5cf6;
+    }
+    body {
+      background-color: var(--bg-main);
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      transition: background-color 0.35s ease;
+    }
+    .glass-panel {
+      background: var(--bg-card);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .accent-bg { background-color: var(--accent); }
+    .accent-text { color: var(--accent); }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen md:h-screen flex flex-col md:overflow-hidden select-none">
+
+  <!-- GİRİŞ / KAYIT MODALI -->
+  <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
+    <div class="glass-panel w-full max-w-md rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="authTitle" class="text-2xl font-bold tracking-tight">RitimX'e Giriş Yap</h2>
+        <button onclick="closeAuthModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+      <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+        <div id="nameFieldWrap" class="hidden">
+          <label class="block text-xs text-slate-400 mb-1">Ad Soyad / Kullanıcı Adı</label>
+          <input id="authName" type="text" placeholder="Örn: Aliyar" class="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">E-posta</label>
+          <input id="authEmail" type="email" required placeholder="aliyar@ritimx.com" class="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Şifre</label>
+          <input id="authPassword" type="password" required placeholder="••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 focus:outline-none" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl font-semibold accent-bg text-white hover:opacity-95 transition">Devam Et</button>
+      </form>
+      <div class="mt-4 pt-4 border-t border-white/10 flex flex-col gap-2 text-center text-sm">
+        <button onclick="toggleAuthMode()" id="toggleAuthBtn" class="text-slate-300 hover:underline">Hesabın yok mu? Kayıt Ol</button>
+        <button onclick="loginDemoUser()" class="py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-medium text-emerald-300">Tek Tıkla Demo Hesapla Giriş Yap</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ARKA PLAN RENGİ & TEMA SEÇİCİ -->
+  <div id="themePopover" class="fixed top-20 right-4 md:right-6 z-40 hidden w-80 max-w-[calc(100vw-2rem)] glass-panel rounded-2xl p-4 shadow-2xl">
+    <div class="flex items-center justify-between mb-3">
+      <span class="font-semibold text-sm">Atmosfer & Arka Plan Rengi</span>
+      <button onclick="toggleThemePopover()" class="text-slate-400 hover:text-white">&times;</button>
+    </div>
+    <div class="grid grid-cols-3 gap-2 mb-4" id="presetThemes"></div>
+    <div class="space-y-3 pt-2 border-t border-white/10 text-xs">
+      <div class="flex items-center justify-between">
+        <span>Özel Arka Plan Rengi</span>
+        <input type="color" id="customBgPicker" value="#090b10" onchange="applyCustomColors(this.value, null)" class="w-8 h-8 rounded cursor-pointer bg-transparent border-0" />
+      </div>
+      <div class="flex items-center justify-between">
+        <span>Vurgu (Buton) Rengi</span>
+        <input type="color" id="customAccentPicker" value="#8b5cf6" onchange="applyCustomColors(null, this.value)" class="w-8 h-8 rounded cursor-pointer bg-transparent border-0" />
+      </div>
+    </div>
+  </div>
+
+  <!-- MOBİL MENÜ KARARTMA KATMANI -->
+  <div id="sidebarBackdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 z-30 bg-black/70 backdrop-blur-xs hidden md:hidden"></div>
+
+  <!-- ANA YERLEŞİM -->
+  <div class="flex flex-1 overflow-hidden relative">
+    <!-- SOL MENÜ -->
+    <aside id="sidebarDrawer" class="fixed md:static inset-y-0 left-0 z-40 w-64 max-w-[80vw] flex-shrink-0 border-r border-white/10 bg-[#0b0e14] md:bg-black/40 p-4 flex flex-col gap-5 -translate-x-full md:translate-x-0 transition-transform duration-200 ease-out">
+      <div class="flex items-center justify-between px-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl accent-bg flex items-center justify-center font-black text-lg shadow-lg">R</div>
+          <div>
+            <h1 class="font-extrabold text-lg tracking-tight leading-none">RitimX</h1>
+            <span class="text-[11px] text-slate-400">Senin Rengin, Senin Müziğin</span>
+          </div>
+        </div>
+        <button onclick="toggleMobileSidebar(false)" class="md:hidden text-slate-400 hover:text-white text-xl px-1">&times;</button>
+      </div>
+
+      <nav class="space-y-1 text-sm font-medium">
+        <button onclick="switchView('home')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/10 text-white">Keşfet & Ana Sayfa</button>
+        <button onclick="switchView('artists')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-300 hover:bg-white/5">Sanatçılar (5)</button>
+        <button onclick="switchView('liked')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-300 hover:bg-white/5">Beğenilen Şarkılar</button>
+        <button onclick="switchView('profile')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-300 hover:bg-white/5">Profilim & İstatistik</button>
+      </nav>
+
+      <!-- ÖZEL ÇALMA LİSTELERİ -->
+      <div class="flex-1 flex flex-col overflow-hidden pt-3 border-t border-white/10">
+        <div class="flex items-center justify-between px-2 mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Çalma Listelerin</span>
+          <button onclick="createNewPlaylist()" title="Yeni Liste Oluştur" class="w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm font-bold">+</button>
+        </div>
+        <div id="playlistSidebarList" class="flex-1 overflow-y-auto custom-scroll space-y-1 pr-1"></div>
+      </div>
+    </aside>
+
+    <!-- ORTA İÇERİK ALANI -->
+    <main class="flex-1 flex flex-col overflow-hidden min-w-0">
+      <!-- ÜST BAR -->
+      <header class="min-h-16 border-b border-white/10 px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5 bg-black/20">
+        <div class="flex items-center gap-2 flex-1 min-w-[200px] max-w-md">
+          <button onclick="toggleMobileSidebar()" aria-label="Menüyü Aç" class="md:hidden px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold flex-shrink-0">
+            ☰ Menü
+          </button>
+          <input id="searchInput" type="text" oninput="renderMainContent()" placeholder="Sanatçı veya şarkı ara (Ati242, Motive, Blok3, Müslüm...)" class="w-full px-4 py-2 rounded-full bg-white/10 border border-white/10 text-sm focus:outline-none focus:border-white/30" />
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <button onclick="playRandomSurpriseTrack()" class="px-3 py-2 rounded-full accent-bg text-white text-xs font-semibold shadow hover:opacity-95 transition">
+            🎲 Şansımı Dene
+          </button>
+
+          <label class="cursor-pointer px-3 py-2 rounded-full bg-white/10 hover:bg-white/15 text-xs font-medium border border-white/10 transition">
+            + MP3 Ekle
+            <input type="file" accept="audio/*" multiple onchange="handleLocalMp3Upload(event)" class="hidden" />
+          </label>
+
+          <button onclick="toggleThemePopover()" class="px-3 py-2 rounded-full glass-panel hover:bg-white/10 text-xs font-semibold flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded-full accent-bg inline-block"></span>
+            <span>Tema</span>
+          </button>
+
+          <div id="headerUserArea"></div>
+        </div>
+      </header>
+
+      <!-- DİNAMİK SAYFA İÇERİĞİ -->
+      <div id="mainScrollContainer" class="flex-1 overflow-y-auto custom-scroll p-4 sm:p-6 space-y-8 pb-44 md:pb-8"></div>
+    </main>
+  </div>
+
+  <!-- ALT MÜZİK ÇALAR (PLAYER) -->
+  <footer id="playerFooter" class="fixed md:static bottom-0 inset-x-0 z-20 border-t border-white/10 bg-black/90 backdrop-blur-xl px-3 sm:px-6 py-2.5 flex flex-col gap-2">
+    <!-- HIZ VE ANI İŞARETLEME ŞERİDİ -->
+    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] border-b border-white/10 pb-1.5">
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <span class="text-slate-400 mr-1">Hız:</span>
+        <button id="rateSlowBtn" onclick="setPlaybackMode(0.85)" class="px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-slate-200 font-medium">Slowed (0.85x)</button>
+        <button id="rateNormBtn" onclick="setPlaybackMode(1.0)" class="px-2 py-0.5 rounded-md accent-bg text-white font-semibold">Normal (1.0x)</button>
+        <button id="rateFastBtn" onclick="setPlaybackMode(1.18)" class="px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-slate-200 font-medium">Hızlı (1.18x)</button>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="addBookmarkAtCurrentTime()" class="px-2.5 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-emerald-300 font-medium">
+          + Bu Saniyeyi İşaretle
+        </button>
+        <div id="trackBookmarksBar" class="flex items-center gap-1 flex-wrap"></div>
+      </div>
+    </div>
+
+    <!-- ANA KONTROLLER -->
+    <div class="flex flex-col md:flex-row items-center justify-between gap-2.5 md:gap-6">
+      <div class="flex items-center gap-3 w-full md:w-72 min-w-0">
+        <div id="playerCover" class="w-11 h-11 md:w-14 md:h-14 rounded-xl overflow-hidden flex-shrink-0 bg-white/10"></div>
+        <div class="min-w-0 flex-1">
+          <div id="playerTitle" class="font-semibold text-xs sm:text-sm truncate">Bir şarkı seçin</div>
+          <div id="playerArtist" class="text-[11px] text-slate-400 truncate">RitimX Katalog • 14 Parça</div>
+          <div id="playerStatusBadge" class="text-[10px] text-emerald-400 mt-0.5 truncate"></div>
+        </div>
+        <button onclick="toggleLikeCurrent()" id="playerLikeBtn" class="text-lg text-slate-400 hover:text-rose-500 transition">♡</button>
+      </div>
+
+      <div class="w-full md:flex-1 max-w-xl flex flex-col items-center gap-1">
+        <div class="flex items-center gap-5">
+          <button onclick="playPrevTrack()" class="text-slate-300 hover:text-white text-sm font-bold">⏮</button>
+          <button onclick="togglePlayPause()" id="playPauseBtn" class="w-9 h-9 md:w-10 md:h-10 rounded-full accent-bg text-white flex items-center justify-center font-bold shadow-lg hover:scale-105 transition">▶</button>
+          <button onclick="playNextTrack()" class="text-slate-300 hover:text-white text-sm font-bold">⏭</button>
+        </div>
+        <div class="w-full flex items-center gap-2.5 text-[11px] text-slate-400">
+          <span id="currentTimeLabel" class="w-9 text-right font-mono">0:00</span>
+          <input id="seekBar" type="range" min="0" max="100" value="0" oninput="handleSeekInput(this.value)" class="flex-1 h-1.5 rounded-lg appearance-none bg-white/15 cursor-pointer" />
+          <span id="durationLabel" class="w-9 font-mono">0:00</span>
+        </div>
+      </div>
+
+      <div class="hidden md:flex w-44 items-center justify-end gap-2.5">
+        <span class="text-xs text-slate-400">Ses</span>
+        <input id="volumeBar" type="range" min="0" max="1" step="0.02" value="0.85" oninput="setVolume(this.value)" class="w-24 h-1.5 bg-white/15 rounded-lg cursor-pointer" />
+      </div>
+    </div>
+  </footer>
+
+  <!-- DOĞRUDAN SES MOTORU -->
+  <audio id="audioEngine" preload="auto"></audio>
+
+  <script>
+    const ARTISTS = [
+      { id: 'ati242', name: 'Ati242', genre: 'Türkçe Rap / Melodik', c1: '#2563eb', c2: '#0f172a', img: 'resimler/ati242.jpg' },
+      { id: 'motive', name: 'Motive', genre: 'Türkçe Rap / Trap', c1: '#7c3aed', c2: '#111827', img: 'resimler/motive.jpg' },
+      { id: 'blok3', name: 'BLOK3', genre: 'Türkçe Rap / Hit', c1: '#059669', c2: '#064e3b', img: 'resimler/blok3.jpg' },
+      { id: 'muslum', name: 'Müslüm Gürses', genre: 'Arabesk & Halk', c1: '#991b1b', c2: '#1c0a00', img: 'resimler/muslum.jpg' },
+      { id: 'kivircikali', name: 'Kıvırcık Ali', genre: 'Türk Halk Müziği', c1: '#b45309', c2: '#1c1917', img: 'resimler/kivircikali.jpg' }
+    ];
+
+    const TRACKS = [
+      { id: 't1', title: 'Her Nerdeysen', artistId: 'ati242', artist: 'Ati242', genre: 'Türkçe Rap', file: 'muzikler/Ati242-Her-Nerdeysen-89.mp3', query: 'Ati242 Her Nerdeysen' },
+      { id: 't2', title: 'Kör', artistId: 'ati242', artist: 'Ati242', genre: 'Türkçe Rap', file: 'muzikler/ati242-kor-32.mp3', query: 'Ati242 Kor' },
+      { id: 't3', title: 'Sönen Sigaralar', artistId: 'ati242', artist: 'Ati242', genre: 'Türkçe Rap', file: 'muzikler/Ati242-Sonen-Sigaralar-77.mp3', query: 'Ati242 Sonen Sigaralar' },
+      { id: 't4', title: 'Sakin Ol Champ', artistId: 'blok3', artist: 'BLOK3', genre: 'Türkçe Rap', file: 'muzikler/blok3-sakin-ol-champ-58.mp3', query: 'BLOK3 Sakin Ol Champ' },
+      { id: 't5', title: 'Sebebi Yar', artistId: 'blok3', artist: 'BLOK3', genre: 'Türkçe Rap', file: 'muzikler/blok3-sebebi-yar-0.mp3', query: 'BLOK3 Sebebi Yar' },
+      { id: 't6', title: 'Bul Getir', artistId: 'kivircikali', artist: 'Kıvırcık Ali', genre: 'Türk Halk Müziği', file: 'muzikler/Kivircik-Ali-Bul-Getir.mp3', query: 'Kivircik Ali Bul Getir' },
+      { id: 't7', title: 'Felek', artistId: 'kivircikali', artist: 'Kıvırcık Ali', genre: 'Türk Halk Müziği', file: 'muzikler/Kivircik-Ali-Felek.mp3', query: 'Kivircik Ali Felek' },
+      { id: 't8', title: 'Gülüm', artistId: 'kivircikali', artist: 'Kıvırcık Ali', genre: 'Türk Halk Müziği', file: 'muzikler/Kivircik-Ali-Gulum.mp3', query: 'Kivircik Ali Gulum' },
+      { id: 't9', title: 'HANIMEFENDİ', artistId: 'motive', artist: 'Motive', genre: 'Türkçe Rap', file: 'muzikler/Motive-HANIMEFENDI-85.mp3', query: 'Motive HANIMEFENDI' },
+      { id: 't10', title: '99 (ft. Anakondas)', artistId: 'motive', artist: 'Motive', genre: 'Türkçe Rap', file: 'muzikler/motive-uzi-ft-anakondas-99.mp3', query: 'Motive 99' },
+      { id: 't11', title: 'Yin Yang', artistId: 'motive', artist: 'Motive', genre: 'Türkçe Rap', file: 'muzikler/motive-yin-yang-26.mp3', query: 'Motive Yin Yang' },
+      { id: 't12', title: 'Affet', artistId: 'muslum', artist: 'Müslüm Gürses', genre: 'Arabesk & Halk', file: 'muzikler/Muslum-Gurses-Affet.mp3', query: 'Muslum Gurses Affet' },
+      { id: 't13', title: 'Çöpçatan', artistId: 'muslum', artist: 'Müslüm Gürses', genre: 'Arabesk & Halk', file: 'muzikler/Muslum-Gurses-Copcatan-49.mp3', query: 'Muslum Gurses Copcatan' },
+      { id: 't14', title: 'Seni Nasıl Özledim', artistId: 'muslum', artist: 'Müslüm Gürses', genre: 'Arabesk & Halk', file: 'muzikler/Muslum-Gurses-Seni-Nasil-Ozledim.mp3', query: 'Muslum Gurses Seni Nasil Ozledim' }
+    ];
+
+    let state = {
+      user: JSON.parse(localStorage.getItem('ritimx_user')) || null,
+      bgColor: localStorage.getItem('ritimx_bg') || '#090b10',
+      accentColor: localStorage.getItem('ritimx_accent') || '#8b5cf6',
+      likedIds: JSON.parse(localStorage.getItem('ritimx_likes')) || ['t1', 't5', 't12'],
+      playlists: JSON.parse(localStorage.getItem('ritimx_playlists')) || [
+        { id: 'pl1', name: 'Rap & Drill Listem', trackIds: ['t1', 't4', 't9'] },
+        { id: 'pl2', name: 'Arabesk & Türkü', trackIds: ['t6', 't7', 't8', 't12'] }
+      ],
+      savedPositions: JSON.parse(localStorage.getItem('ritimx_positions')) || {},
+      playCounts: JSON.parse(localStorage.getItem('ritimx_playcounts')) || {},
+      bookmarks: JSON.parse(localStorage.getItem('ritimx_bookmarks')) || {},
+      playbackRate: 1.0,
+      localTracks: [],
+      currentView: 'home',
+      selectedArtistId: null,
+      selectedPlaylistId: null,
+      currentTrack: null,
+      authMode: 'login'
+    };
+
+    const audio = document.getElementById('audioEngine');
+    audio.volume = 0.85;
+
+    function setPlaybackMode(rate) {
+      state.playbackRate = rate;
+      audio.playbackRate = rate;
+
+      document.getElementById('rateSlowBtn').className = rate === 0.85
+        ? 'px-2 py-0.5 rounded-md accent-bg text-white font-semibold'
+        : 'px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-slate-200 font-medium';
+      document.getElementById('rateNormBtn').className = rate === 1.0
+        ? 'px-2 py-0.5 rounded-md accent-bg text-white font-semibold'
+        : 'px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-slate-200 font-medium';
+      document.getElementById('rateFastBtn').className = rate === 1.18
+        ? 'px-2 py-0.5 rounded-md accent-bg text-white font-semibold'
+        : 'px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-slate-200 font-medium';
+    }
+
+    function addBookmarkAtCurrentTime() {
+      if (!state.currentTrack) return alert('Önce bir şarkı başlatmalısın.');
+      const sec = Math.floor(audio.currentTime || 0);
+      const list = state.bookmarks[state.currentTrack.id] || [];
+      if (!list.includes(sec)) {
+        list.push(sec);
+        list.sort((a, b) => a - b);
+        state.bookmarks[state.currentTrack.id] = list;
+        localStorage.setItem('ritimx_bookmarks', JSON.stringify(state.bookmarks));
+        renderTrackBookmarks();
+      }
+    }
+
+    function jumpToBookmark(sec) {
+      if (!audio.duration) return;
+      audio.currentTime = Math.min(sec, audio.duration - 1);
+      if (audio.paused) {
+        audio.play().catch(() => {});
+        document.getElementById('playPauseBtn').textContent = '⏸';
+      }
+    }
+
+    function renderTrackBookmarks() {
+      const bar = document.getElementById('trackBookmarksBar');
+      if (!state.currentTrack) {
+        bar.innerHTML = '';
+        return;
+      }
+      const list = state.bookmarks[state.currentTrack.id] || [];
+      bar.innerHTML = list.map(sec => `
+        <button onclick="jumpToBookmark(${sec})" class="px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-mono text-[10px]">
+          ${formatTime(sec)}
+        </button>
+      `).join('');
+    }
+
+    function playRandomSurpriseTrack() {
+      const allTracks = [...state.localTracks, ...TRACKS];
+      if (allTracks.length === 0) return;
+      const candidates = allTracks.filter(t => t.id !== state.currentTrack?.id);
+      const pool = candidates.length > 0 ? candidates : allTracks;
+      const randomTrack = pool[Math.floor(Math.random() * pool.length)];
+      playTrack(randomTrack.id);
+    }
+
+    function toggleMobileSidebar(forceState = null) {
+      const drawer = document.getElementById('sidebarDrawer');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      const isClosed = drawer.classList.contains('-translate-x-full');
+      const shouldOpen = forceState !== null ? forceState : isClosed;
+
+      if (shouldOpen) {
+        drawer.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        drawer.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    function getArtistCoverHTML(artistId) {
+      const a = ARTISTS.find(x => x.id === artistId) || { c1: '#6366f1', c2: '#0f172a', name: 'MP3', img: '' };
+      return `
+        <div class="w-full h-full relative" style="background: linear-gradient(135deg, ${a.c1}, ${a.c2});">
+          ${a.img ? `<img src="${a.img}" alt="${a.name}" class="w-full h-full object-cover" onerror="this.style.display='none'" />` : ''}
+        </div>
+      `;
+    }
+
+    function fetchBackupPreviewUrl(query) {
+      return new Promise((resolve) => {
+        const cbName = 'itunesCb_' + Math.floor(Math.random() * 1000000);
+        const script = document.createElement('script');
+        const timer = setTimeout(() => { delete window[cbName]; script.remove(); resolve(null); }, 4500);
+        window[cbName] = (data) => {
+          clearTimeout(timer); delete window[cbName]; script.remove();
+          resolve(data?.results?.[0]?.previewUrl || null);
+        };
+        script.src = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&entity=song&limit=1&callback=${cbName}`;
+        document.body.appendChild(script);
+      });
+    }
+
+    async function playTrack(trackId) {
+      const allTracks = [...state.localTracks, ...TRACKS];
+      const track = allTracks.find(t => t.id === trackId);
+      if (!track) return;
+
+      if (state.currentTrack && audio.currentTime > 1) {
+        state.savedPositions[state.currentTrack.id] = Math.floor(audio.currentTime);
+        localStorage.setItem('ritimx_positions', JSON.stringify(state.savedPositions));
+      }
+
+      state.currentTrack = track;
+      state.playCounts[track.id] = (state.playCounts[track.id] || 0) + 1;
+      localStorage.setItem('ritimx_playcounts', JSON.stringify(state.playCounts));
+
+      document.getElementById('playerCover').innerHTML = getArtistCoverHTML(track.artistId);
+      document.getElementById('playerTitle').textContent = track.title;
+      document.getElementById('playerArtist').textContent = `${track.artist} • ${track.genre}`;
+      document.getElementById('playerStatusBadge').textContent = 'Şarkı hazırlanıyor...';
+      updateLikeButtonUI();
+      renderTrackBookmarks();
+
+      const resumeSec = state.savedPositions[track.id] || 0;
+
+      const startAudioPlayback = (srcUrl, sourceLabel) => {
+        audio.onerror = null;
+        audio.src = srcUrl;
+        audio.load();
+        audio.onloadedmetadata = () => {
+          audio.playbackRate = state.playbackRate;
+          if (resumeSec > 0 && resumeSec < audio.duration - 1) {
+            audio.currentTime = resumeSec;
+            document.getElementById('playerStatusBadge').textContent = `${sourceLabel} • ${formatTime(resumeSec)}'ten devam etti`;
+          } else {
+            document.getElementById('playerStatusBadge').textContent = sourceLabel;
+          }
+          audio.play().catch(() => {});
+          document.getElementById('playPauseBtn').textContent = '⏸';
+          renderMainContent();
+        };
+      };
+
+      if (track.localUrl) {
+        startAudioPlayback(track.localUrl, 'Yerel MP3 Full Sürüm');
+        return;
+      }
+
+      audio.onerror = async () => {
+        audio.onerror = null;
+        document.getElementById('playerStatusBadge').textContent = 'Klasörde MP3 yok, yedek akış deneniyor...';
+        const backupUrl = track.cachedUrl || await fetchBackupPreviewUrl(track.query);
+        if (backupUrl) {
+          track.cachedUrl = backupUrl;
+          startAudioPlayback(backupUrl, 'Yedek Çevrimiçi Akış (30 sn)');
+        } else {
+          document.getElementById('playerStatusBadge').textContent = `${track.file} bulunamadı (+ MP3 Ekle ile seçebilirsin)`;
+        }
+      };
+
+      startAudioPlayback(track.file, 'Full Sürüm (muzikler/ Klasörü)');
+    }
+
+    audio.ontimeupdate = () => {
+      if (!audio.duration) return;
+      document.getElementById('seekBar').value = (audio.currentTime / audio.duration) * 100;
+      document.getElementById('currentTimeLabel').textContent = formatTime(audio.currentTime);
+      document.getElementById('durationLabel').textContent = formatTime(audio.duration);
+      if (state.currentTrack) {
+        state.savedPositions[state.currentTrack.id] = Math.floor(audio.currentTime);
+        localStorage.setItem('ritimx_positions', JSON.stringify(state.savedPositions));
+      }
+    };
+
+    audio.onended = () => {
+      if (state.currentTrack) {
+        delete state.savedPositions[state.currentTrack.id];
+        localStorage.setItem('ritimx_positions', JSON.stringify(state.savedPositions));
+      }
+      playNextTrack();
+    };
+
+    function handleSeekInput(val) { if (audio.duration) audio.currentTime = (val / 100) * audio.duration; }
+    function togglePlayPause() {
+      if (!state.currentTrack) return playRandomSurpriseTrack();
+      if (audio.paused) {
+        audio.playbackRate = state.playbackRate;
+        audio.play().catch(() => {});
+        document.getElementById('playPauseBtn').textContent = '⏸';
+      } else {
+        audio.pause();
+        document.getElementById('playPauseBtn').textContent = '▶';
+      }
+    }
+    function playNextTrack() {
+      const all = [...state.localTracks, ...TRACKS];
+      const idx = all.findIndex(t => t.id === state.currentTrack?.id);
+      playTrack(all[(idx + 1) % all.length].id);
+    }
+    function playPrevTrack() {
+      const all = [...state.localTracks, ...TRACKS];
+      const idx = all.findIndex(t => t.id === state.currentTrack?.id);
+      playTrack(all[(idx - 1 + all.length) % all.length].id);
+    }
+    function setVolume(v) { audio.volume = v; }
+    function formatTime(s) { const m = Math.floor(s / 60), sec = Math.floor(s % 60); return `${m}:${sec < 10 ? '0' : ''}${sec}`; }
+
+    function handleLocalMp3Upload(e) {
+      const files = Array.from(e.target.files);
+      files.forEach((f, i) => {
+        state.localTracks.unshift({
+          id: 'local_' + Date.now() + '_' + i,
+          title: f.name.replace(/\.[^/.]+$/, ''),
+          artistId: 'local',
+          artist: 'Yüklenen MP3',
+          genre: 'Full Sürüm',
+          localUrl: URL.createObjectURL(f)
+        });
+      });
+      renderMainContent();
+      if (state.localTracks.length > 0) playTrack(state.localTracks[0].id);
+    }
+
+    function getRecommendedTracks() {
+      const genreScores = {}, artistScores = {};
+      const all = [...state.localTracks, ...TRACKS];
+      Object.entries(state.playCounts).forEach(([tid, count]) => {
+        const t = all.find(x => x.id === tid);
+        if (t) { genreScores[t.genre] = (genreScores[t.genre] || 0) + count * 2; artistScores[t.artistId] = (artistScores[t.artistId] || 0) + count * 3; }
+      });
+      state.likedIds.forEach(tid => {
+        const t = all.find(x => x.id === tid);
+        if (t) { genreScores[t.genre] = (genreScores[t.genre] || 0) + 3; artistScores[t.artistId] = (artistScores[t.artistId] || 0) + 4; }
+      });
+      return TRACKS.map(t => {
+        const score = (genreScores[t.genre] || 0) + (artistScores[t.artistId] || 0);
+        let reason = `${t.genre} keşfi`;
+        if (artistScores[t.artistId]) reason = `${t.artist} dinlediğin için önerildi`;
+        else if (genreScores[t.genre]) reason = `${t.genre} zevkine göre seçildi`;
+        return { ...t, score, reason };
+      }).sort((a, b) => b.score - a.score).slice(0, 6);
+    }
+
+    function createNewPlaylist() {
+      const name = prompt('Yeni çalma listesinin adını yaz:');
+      if (!name || !name.trim()) return;
+      state.playlists.push({ id: 'pl_' + Date.now(), name: name.trim(), trackIds: [] });
+      localStorage.setItem('ritimx_playlists', JSON.stringify(state.playlists));
+      renderSidebarPlaylists();
+    }
+
+    function deletePlaylist(plId, event = null) {
+      if (event) event.stopPropagation();
+      const pl = state.playlists.find(p => p.id === plId);
+      if (!pl) return;
+      if (!confirm(`"${pl.name}" çalma listesini silmek istiyor musun?`)) return;
+
+      state.playlists = state.playlists.filter(p => p.id !== plId);
+      localStorage.setItem('ritimx_playlists', JSON.stringify(state.playlists));
+
+      if (state.currentView === 'playlist' && state.selectedPlaylistId === plId) {
+        state.currentView = 'home';
+        state.selectedPlaylistId = null;
+      }
+
+      renderSidebarPlaylists();
+      renderMainContent();
+    }
+
+    function addTrackToPlaylistPrompt(trackId) {
+      if (state.playlists.length === 0) return alert('Önce sol menüden bir çalma listesi oluştur!');
+      const listNames = state.playlists.map((p, i) => `${i + 1}. ${p.name}`).join('\n');
+      const idx = parseInt(prompt(`Hangi listeye eklensin? Numarasını yaz:\n${listNames}`)) - 1;
+      if (state.playlists[idx] && !state.playlists[idx].trackIds.includes(trackId)) {
+        state.playlists[idx].trackIds.push(trackId);
+        localStorage.setItem('ritimx_playlists', JSON.stringify(state.playlists));
+        renderSidebarPlaylists();
+        renderMainContent();
+        alert(`"${state.playlists[idx].name}" listesine eklendi!`);
+      }
+    }
+
+    function removeTrackFromPlaylist(plId, trackId) {
+      const pl = state.playlists.find(p => p.id === plId);
+      if (!pl) return;
+      pl.trackIds = pl.trackIds.filter(id => id !== trackId);
+      localStorage.setItem('ritimx_playlists', JSON.stringify(state.playlists));
+      renderSidebarPlaylists();
+      renderMainContent();
+    }
+
+    function toggleLikeTrack(trackId) {
+      state.likedIds = state.likedIds.includes(trackId) ? state.likedIds.filter(id => id !== trackId) : [...state.likedIds, trackId];
+      localStorage.setItem('ritimx_likes', JSON.stringify(state.likedIds));
+      updateLikeButtonUI(); renderMainContent();
+    }
+    function toggleLikeCurrent() { if (state.currentTrack) toggleLikeTrack(state.currentTrack.id); }
+    function updateLikeButtonUI() {
+      const btn = document.getElementById('playerLikeBtn');
+      if (!state.currentTrack) return;
+      const liked = state.likedIds.includes(state.currentTrack.id);
+      btn.textContent = liked ? '♥' : '♡';
+      btn.className = liked ? 'text-lg text-rose-500 transition' : 'text-lg text-slate-400 hover:text-rose-500 transition';
+    }
+
+    const PRESET_THEMES = [
+      { name: 'Gece Moru', bg: '#090b10', accent: '#8b5cf6' },
+      { name: 'Derin Okyanus', bg: '#04121c', accent: '#06b6d4' },
+      { name: 'Kızıl Sahne', bg: '#16070a', accent: '#ef4444' },
+      { name: 'Zümrüt', bg: '#04130d', accent: '#10b981' },
+      { name: 'Altın Arabesk', bg: '#140e05', accent: '#f59e0b' },
+      { name: 'Saf Siyah', bg: '#000000', accent: '#ec4899' }
+    ];
+
+    function renderPresetThemes() {
+      document.getElementById('presetThemes').innerHTML = PRESET_THEMES.map(th => `
+        <button onclick="applyCustomColors('${th.bg}', '${th.accent}')" class="p-2 rounded-xl border border-white/10 hover:border-white/30 text-left transition" style="background:${th.bg}">
+          <span class="w-3 h-3 rounded-full block mb-1" style="background:${th.accent}"></span>
+          <span class="text-[11px] font-medium block truncate">${th.name}</span>
+        </button>
+      `).join('');
+    }
+
+    function applyCustomColors(bg, accent) {
+      if (bg) {
+        state.bgColor = bg;
+        document.documentElement.style.setProperty('--bg-main', bg);
+        document.getElementById('customBgPicker').value = bg;
+        localStorage.setItem('ritimx_bg', bg);
+      }
+      if (accent) {
+        state.accentColor = accent;
+        document.documentElement.style.setProperty('--accent', accent);
+        document.getElementById('customAccentPicker').value = accent;
+        localStorage.setItem('ritimx_accent', accent);
+      }
+    }
+    function toggleThemePopover() { document.getElementById('themePopover').classList.toggle('hidden'); }
+
+    function openAuthModal() { document.getElementById('authModal').classList.remove('hidden'); document.getElementById('authModal').classList.add('flex'); }
+    function closeAuthModal() { document.getElementById('authModal').classList.add('hidden'); document.getElementById('authModal').classList.remove('flex'); }
+    function toggleAuthMode() {
+      state.authMode = state.authMode === 'login' ? 'register' : 'login';
+      document.getElementById('authTitle').textContent = state.authMode === 'login' ? "RitimX'e Giriş Yap" : 'Yeni Hesap Oluştur';
+      document.getElementById('nameFieldWrap').classList.toggle('hidden', state.authMode === 'login');
+      document.getElementById('toggleAuthBtn').textContent = state.authMode === 'login' ? 'Hesabın yok mu? Kayıt Ol' : 'Zaten hesabın var mı? Giriş Yap';
+    }
+    function handleAuthSubmit(e) {
+      e.preventDefault();
+      const email = document.getElementById('authEmail').value;
+      const name = document.getElementById('authName').value || email.split('@')[0];
+      state.user = { name, email, bio: 'Müzik tutkunu • RitimX Üyesi' };
+      localStorage.setItem('ritimx_user', JSON.stringify(state.user));
+      closeAuthModal(); renderHeaderUser(); renderMainContent();
+    }
+    function loginDemoUser() {
+      state.user = { name: 'Aliyar', email: 'aliyar@ritimx.com', bio: 'Rap, Türkü & Arabesk Dinleyicisi' };
+      localStorage.setItem('ritimx_user', JSON.stringify(state.user));
+      closeAuthModal(); renderHeaderUser(); renderMainContent();
+    }
+    function logoutUser() { state.user = null; localStorage.removeItem('ritimx_user'); renderHeaderUser(); renderMainContent(); }
+
+    function renderHeaderUser() {
+      document.getElementById('headerUserArea').innerHTML = state.user
+        ? `<div class="flex items-center gap-2"><button onclick="switchView('profile')" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-xs font-semibold">${state.user.name}</button><button onclick="logoutUser()" class="px-3 py-1.5 rounded-full bg-rose-500/20 text-rose-300 text-xs">Çıkış</button></div>`
+        : `<button onclick="openAuthModal()" class="px-3.5 py-2 rounded-full accent-bg text-white text-xs font-semibold shadow">Giriş Yap</button>`;
+    }
+
+    function renderSidebarPlaylists() {
+      document.getElementById('playlistSidebarList').innerHTML = state.playlists.map(pl => `
+        <div onclick="openPlaylist('${pl.id}')" class="w-full text-left px-3 py-2 rounded-xl text-xs hover:bg-white/10 flex items-center justify-between gap-2 cursor-pointer ${state.currentView === 'playlist' && state.selectedPlaylistId === pl.id ? 'bg-white/15 font-semibold' : 'text-slate-300'}">
+          <span class="truncate flex-1">${pl.name}</span>
+          <div class="flex items-center gap-1.5 flex-shrink-0">
+            <span class="text-[10px] text-slate-500">${pl.trackIds.length}</span>
+            <button onclick="deletePlaylist('${pl.id}', event)" title="Listeyi Sil" class="w-5 h-5 rounded hover:bg-rose-500/25 text-slate-400 hover:text-rose-300 flex items-center justify-center">&times;</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function switchView(view) {
+      state.currentView = view;
+      state.selectedArtistId = null;
+      toggleMobileSidebar(false);
+      renderSidebarPlaylists();
+      renderMainContent();
+    }
+
+    function openArtist(artistId) {
+      state.currentView = 'artistDetail';
+      state.selectedArtistId = artistId;
+      toggleMobileSidebar(false);
+      renderMainContent();
+    }
+
+    function openPlaylist(plId) {
+      state.currentView = 'playlist';
+      state.selectedPlaylistId = plId;
+      toggleMobileSidebar(false);
+      renderSidebarPlaylists();
+      renderMainContent();
+    }
+
+    function renderTrackRow(t, playlistId = null) {
+      const isCurrent = state.currentTrack?.id === t.id;
+      const savedSec = state.savedPositions[t.id];
+      const liked = state.likedIds.includes(t.id);
+      const bmCount = (state.bookmarks[t.id] || []).length;
+      return `
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl hover:bg-white/10 transition group ${isCurrent ? 'bg-white/15 border border-white/15' : ''}">
+          <div onclick="playTrack('${t.id}')" class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer">
+            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-lg overflow-hidden flex-shrink-0">${getArtistCoverHTML(t.artistId)}</div>
+            <div class="min-w-0">
+              <div class="font-semibold text-xs sm:text-sm truncate ${isCurrent ? 'accent-text' : 'text-white'}">${t.title}</div>
+              <div class="text-[11px] sm:text-xs text-slate-400 truncate">${t.artist} • ${t.genre}${bmCount > 0 ? ` • ${bmCount} anı` : ''}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
+            ${savedSec > 2 ? `<span class="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono">${formatTime(savedSec)}'te kaldı</span>` : ''}
+            ${playlistId
+              ? `<button onclick="removeTrackFromPlaylist('${playlistId}', '${t.id}')" title="Listeden Çıkar" class="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-xs">Çıkar</button>`
+              : `<button onclick="addTrackToPlaylistPrompt('${t.id}')" title="Listeye Ekle" class="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/20 text-xs font-bold">+</button>`}
+            <button onclick="toggleLikeTrack('${t.id}')" class="text-base ${liked ? 'text-rose-500' : 'text-slate-400 hover:text-white'}">${liked ? '♥' : '♡'}</button>
+            <button onclick="playTrack('${t.id}')" class="px-2.5 sm:px-3 py-1.5 rounded-lg accent-bg text-white text-xs font-semibold">Çal</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMainContent() {
+      const container = document.getElementById('mainScrollContainer');
+      const q = document.getElementById('searchInput').value.toLowerCase().trim();
+      const allTracks = [...state.localTracks, ...TRACKS];
+
+      if (q) {
+        const filtered = allTracks.filter(t => t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q));
+        container.innerHTML = `<div><h2 class="text-xl font-bold mb-4">"${q}" için Sonuçlar (${filtered.length})</h2><div class="space-y-2">${filtered.map(t => renderTrackRow(t)).join('') || '<p class="text-slate-400 text-sm">Sonuç bulunamadı.</p>'}</div></div>`;
+        return;
+      }
+
+      if (state.currentView === 'artists') {
+        container.innerHTML = `
+          <div>
+            <h2 class="text-2xl font-bold mb-4">Sanatçılar (5)</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+              ${ARTISTS.map(a => `
+                <div onclick="openArtist('${a.id}')" class="glass-panel p-3.5 rounded-2xl hover:bg-white/10 cursor-pointer transition text-center">
+                  <div class="w-20 h-20 sm:w-24 sm:h-24 mx-auto rounded-full overflow-hidden mb-3 shadow-lg">${getArtistCoverHTML(a.id)}</div>
+                  <div class="font-bold text-sm">${a.name}</div>
+                  <div class="text-[11px] text-slate-400">${a.genre}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (state.currentView === 'artistDetail') {
+        const artist = ARTISTS.find(a => a.id === state.selectedArtistId);
+        const tracks = allTracks.filter(t => t.artistId === artist.id);
+        container.innerHTML = `
+          <div>
+            <button onclick="switchView('home')" class="text-xs text-slate-400 hover:text-white mb-4">&larr; Ana Sayfaya Dön</button>
+            <div class="glass-panel rounded-2xl p-5 sm:p-6 flex items-center gap-4 sm:gap-5 mb-6">
+              <div class="w-20 h-20 sm:w-28 sm:h-28 rounded-2xl overflow-hidden flex-shrink-0 shadow-xl">${getArtistCoverHTML(artist.id)}</div>
+              <div>
+                <span class="text-xs uppercase tracking-wider accent-text font-bold">${artist.genre}</span>
+                <h2 class="text-2xl sm:text-3xl font-black">${artist.name}</h2>
+                <p class="text-xs text-slate-400 mt-1">${tracks.length} Parça</p>
+              </div>
+            </div>
+            <div class="space-y-2">${tracks.map(t => renderTrackRow(t)).join('')}</div>
+          </div>`;
+        return;
+      }
+
+      if (state.currentView === 'liked') {
+        const likedTracks = allTracks.filter(t => state.likedIds.includes(t.id));
+        container.innerHTML = `
+          <div>
+            <h2 class="text-2xl font-bold mb-4">Beğenilen Şarkılar (${likedTracks.length})</h2>
+            <div class="space-y-2">${likedTracks.map(t => renderTrackRow(t)).join('') || '<p class="text-slate-400 text-sm">Henüz beğendiğin şarkı yok.</p>'}</div>
+          </div>`;
+        return;
+      }
+
+      if (state.currentView === 'playlist') {
+        const pl = state.playlists.find(p => p.id === state.selectedPlaylistId);
+        const tracks = (pl?.trackIds || []).map(id => allTracks.find(t => t.id === id)).filter(Boolean);
+        container.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between gap-3 mb-4">
+              <h2 class="text-xl sm:text-2xl font-bold truncate">${pl ? pl.name : 'Çalma Listesi'} (${tracks.length})</h2>
+              ${pl ? `<button onclick="deletePlaylist('${pl.id}')" class="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-xs font-semibold flex-shrink-0">Listeyi Sil</button>` : ''}
+            </div>
+            <div class="space-y-2">${tracks.map(t => renderTrackRow(t, pl?.id)).join('') || '<p class="text-slate-400 text-sm">Bu listede henüz şarkı yok. Şarkı satırındaki + butonuyla ekleyebilirsin.</p>'}</div>
+          </div>`;
+        return;
+      }
+
+      if (state.currentView === 'profile') {
+        const totalPlays = Object.values(state.playCounts).reduce((acc, n) => acc + n, 0);
+        const topEntry = Object.entries(state.playCounts).sort((a, b) => b[1] - a[1])[0];
+        const topTrack = topEntry ? allTracks.find(t => t.id === topEntry[0]) : null;
+        container.innerHTML = `
+          <div class="space-y-6">
+            <div class="glass-panel rounded-2xl p-6 flex items-center justify-between gap-4">
+              <div>
+                <h2 class="text-2xl font-black">${state.user ? state.user.name : 'Misafir Dinleyici'}</h2>
+                <p class="text-xs text-slate-400 mt-1">${state.user ? state.user.bio : 'İstatistiklerini kaydetmek için giriş yapabilirsin.'}</p>
+              </div>
+              ${!state.user ? `<button onclick="openAuthModal()" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-semibold">Giriş Yap</button>` : ''}
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="glass-panel rounded-2xl p-5">
+                <div class="text-xs text-slate-400">Toplam Başlatma</div>
+                <div class="text-2xl font-extrabold mt-1">${totalPlays}</div>
+              </div>
+              <div class="glass-panel rounded-2xl p-5">
+                <div class="text-xs text-slate-400">Beğenilen Parça</div>
+                <div class="text-2xl font-extrabold mt-1">${state.likedIds.length}</div>
+              </div>
+              <div class="glass-panel rounded-2xl p-5">
+                <div class="text-xs text-slate-400">En Çok Çalınan</div>
+                <div class="text-sm font-bold mt-2 truncate">${topTrack ? `${topTrack.title} (${topTrack.artist})` : 'Henüz veri yok'}</div>
+              </div>
+            </div>
+          </div>`;
+        return;
+      }
+
+      const recommended = getRecommendedTracks();
+      container.innerHTML = `
+        <section class="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <span class="text-[11px] uppercase tracking-wider accent-text font-bold">Rastgele Keşif Modu</span>
+            <h2 class="text-lg sm:text-xl font-extrabold mt-0.5">Bugün başka ne dinleyeceğine karar veremedin mi?</h2>
+            <p class="text-xs text-slate-400 mt-1">Butona tek dokunuşla katalogdaki farklı bir şarkıyı senin için seçip başlatalım.</p>
+          </div>
+          <button onclick="playRandomSurpriseTrack()" class="px-5 py-3 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold shadow-lg hover:scale-[1.02] transition flex-shrink-0">
+            🎲 Rastgele Şarkı Öner
+          </button>
+        </section>
+
+        <section>
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-xl font-bold">Senin İçin Seçilenler</h2>
+              <p class="text-xs text-slate-400">Dinleme ve beğeni geçmişine göre güncellenir</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            ${recommended.map(t => `
+              <div class="glass-panel rounded-xl p-2.5 flex items-center justify-between gap-3 hover:bg-white/10 transition">
+                <div onclick="playTrack('${t.id}')" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer">
+                  <div class="w-12 h-12 rounded-lg overflow-hidden flex-shrink-0">${getArtistCoverHTML(t.artistId)}</div>
+                  <div class="min-w-0">
+                    <div class="font-semibold text-sm truncate">${t.title}</div>
+                    <div class="text-xs text-slate-400 truncate">${t.artist} • <span class="accent-text">${t.reason}</span></div>
+                  </div>
+                </div>
+                <button onclick="playTrack('${t.id}')" class="px-3 py-1.5 rounded-lg accent-bg text-white text-xs font-semibold flex-shrink-0">Çal</button>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+
+        <section>
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-xl font-bold">Öne Çıkan Sanatçılar</h2>
+            <button onclick="switchView('artists')" class="text-xs accent-text hover:underline font-semibold">Tümünü Gör</button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+            ${ARTISTS.map(a => `
+              <div onclick="openArtist('${a.id}')" class="glass-panel p-3.5 rounded-2xl hover:bg-white/10 cursor-pointer transition text-center">
+                <div class="w-20 h-20 mx-auto rounded-full overflow-hidden mb-2.5 shadow-lg">${getArtistCoverHTML(a.id)}</div>
+                <div class="font-bold text-xs">${a.name}</div>
+                <div class="text-[10px] text-slate-400 truncate">${a.genre}</div>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+
+        <section>
+          <h2 class="text-xl font-bold mb-4">Tüm Şarkılar (${allTracks.length})</h2>
+          <div class="space-y-2">${allTracks.map(t => renderTrackRow(t)).join('')}</div>
+        </section>
+      `;
+    }
+
+    function init() {
+      applyCustomColors(state.bgColor, state.accentColor);
+      renderPresetThemes();
+      renderHeaderUser();
+      renderSidebarPlaylists();
+      renderMainContent();
+    }
+
+    init();
+  </script>
+</body>
+</html>
